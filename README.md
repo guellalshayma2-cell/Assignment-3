@@ -129,12 +129,21 @@ Repository secrets:
 
 | Secret | Purpose |
 | --- | --- |
-| `DEPLOY_HOST` | Hostname or IP address of the server |
-| `DEPLOY_USER` | SSH user on the server |
+| `DEPLOY_HOST` | Public hostname or IP address of the VPS, reachable from GitHub Actions |
+| `DEPLOY_USER` | SSH user on the VPS |
 | `DEPLOY_SSH_KEY` | Private SSH key, preferably ed25519 |
-| `DEPLOY_PATH` | Absolute path of the cloned repository on the server |
+| `DEPLOY_PATH` | Absolute path of the cloned repository on the VPS |
+| `DEPLOY_PORT` | Optional SSH port; defaults to `22`. Add this secret only if your VPS uses a non-standard port |
 
-The server needs `git`, Docker Engine, the Compose plugin, SSH access for `DEPLOY_USER`, and `DEPLOY_PATH` already cloned from this repository. Use a dedicated directory: the workflow runs `git reset --hard origin/main` there.
+The VPS needs `git`, Docker Engine, the Compose plugin, SSH access for `DEPLOY_USER`, and `DEPLOY_PATH` already cloned from this repository. Use a dedicated directory: the workflow runs `git reset --hard origin/main` there.
+
+Test SSH from a machine outside your local network before re-running the workflow:
+
+```bash
+ssh -p 22 -i ~/.ssh/github-actions-deploy DEPLOY_USER@DEPLOY_HOST "echo ok"
+```
+
+Replace `22` with `DEPLOY_PORT` if different. `DEPLOY_HOST` must **not** be `localhost`, `127.0.0.1`, or a private `192.168.x.x` / `10.x.x.x` address, because the GitHub-hosted runner cannot reach those.
 
 ## API
 

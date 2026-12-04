@@ -57,6 +57,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
         run: |
           for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_PATH; do
             if [ -z "${!name}" ]; then
@@ -64,37 +65,53 @@ jobs:
               exit 1
             fi
           done
+          if ! [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]]; then
+            echo "DEPLOY_PORT must be a number" >&2
+            exit 1
+          fi
 
-      - name: Configure SSH access
+      - name: Configure SSH key
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
 
       - name: Pull changes and restart containers
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
         run: |
           DEPLOY_PATH_QUOTED=$(printf '%q' "$DEPLOY_PATH")
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" "
-            set -e
-            cd $DEPLOY_PATH_QUOTED
-            git fetch origin main
-            git reset --hard origin/main
-            docker compose build
-            docker compose up -d
-            docker compose ps
-            for attempt in \$(seq 1 30); do
-              if curl -fsS http://localhost:8000/api/health >/dev/null; then
-                break
+          if ! ssh \
+            -p "$DEPLOY_PORT" \
+            -i ~/.ssh/id_ed25519 \
+            -o BatchMode=yes \
+            -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=accept-new \
+            "$DEPLOY_USER@$DEPLOY_HOST" "
+              set -e
+              cd $DEPLOY_PATH_QUOTED
+              if [ ! -d .git ]; then
+                echo 'ERROR: DEPLOY_PATH is not a git checkout' >&2
+                exit 1
               fi
-              sleep 2
-            done
-            curl -fsS http://localhost:8000/api/health
-          "
+              git fetch origin main
+              git reset --hard origin/main
+              docker compose build
+              docker compose up -d --remove-orphans
+              docker compose ps
+              for attempt in \$(seq 1 30); do
+                if docker compose exec -T backend python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/api/health\")' >/dev/null 2>&1; then
+                  break
+                fi
+                sleep 2
+              done
+              docker compose exec -T backend python -c 'import urllib.request; print(urllib.request.urlopen(\"http://127.0.0.1:8000/api/health\").read().decode())'
+            "; then
+            echo "::error::SSH deployment failed. Check DEPLOY_HOST ($DEPLOY_HOST:$DEPLOY_PORT), DEPLOY_USER, DEPLOY_SSH_KEY, and that DEPLOY_PATH is a git checkout." >&2
+            exit 1
+          fi
