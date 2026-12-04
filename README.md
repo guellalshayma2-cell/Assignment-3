@@ -87,17 +87,54 @@ nohup python3 server.py > server.log 2>&1 &
 
 ```text
 .
-├── docker-compose.yml       # frontend + backend + db services
+├── .github/workflows/ci-cd.yml  # CI checks + SSH deployment
+├── docker-compose.yml           # frontend + backend + db services
 ├── backend/
 │   ├── Dockerfile
-│   ├── requirements.txt     # PostgreSQL driver
-│   ├── database.py          # SQLite/PostgreSQL data layer
-│   └── server.py            # JSON API
-└── frontend/
-    ├── Dockerfile
-    ├── nginx.conf           # static files + /api proxy
-    └── static/              # index.html, styles.css, app.js
+│   ├── requirements.txt         # PostgreSQL driver
+│   ├── database.py              # SQLite/PostgreSQL data layer
+│   └── server.py                # JSON API
+├── frontend/
+│   ├── Dockerfile
+│   ├── nginx.conf               # static files + /api proxy
+│   └── static/                  # index.html, styles.css, app.js
+└── tests/
+    └── smoke_test.py            # dependency-free API smoke test
 ```
+
+## CI/CD with GitHub Actions
+
+The workflow is defined in `.github/workflows/ci-cd.yml`.
+
+**CI** runs on every push and pull request to `main`:
+
+- Python syntax checks
+- `tests/smoke_test.py` against a temporary SQLite database
+- `docker compose config --quiet`
+- `docker compose build`
+
+**CD** runs after CI passes, only on pushes or manual `Run workflow` dispatches from `main`, and only when the repository variable `ENABLE_DEPLOY` is `true`. It connects over SSH, pulls the latest `origin/main`, rebuilds and restarts the containers, then checks `/api/health`.
+
+### Configure deployment
+
+In GitHub, go to **Settings → Secrets and variables → Actions**.
+
+Repository variable:
+
+| Variable | Value | Purpose |
+| --- | --- | --- |
+| `ENABLE_DEPLOY` | `true` | Enables the deploy job; until then it is skipped |
+
+Repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `DEPLOY_HOST` | Hostname or IP address of the server |
+| `DEPLOY_USER` | SSH user on the server |
+| `DEPLOY_SSH_KEY` | Private SSH key, preferably ed25519 |
+| `DEPLOY_PATH` | Absolute path of the cloned repository on the server |
+
+The server needs `git`, Docker Engine, the Compose plugin, SSH access for `DEPLOY_USER`, and `DEPLOY_PATH` already cloned from this repository. Use a dedicated directory: the workflow runs `git reset --hard origin/main` there.
 
 ## API
 
