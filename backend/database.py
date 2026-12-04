@@ -118,7 +118,7 @@ class Database:
                 seed_rows = (
                     ("Explore the app", "Add, edit, filter and complete tasks from the board.", "todo", now, now),
                     ("Check the API", "Every action goes through the local JSON API.", "in_progress", now, now),
-                    ("Inspect the database", "Tasks are persisted in SQLite locally and PostgreSQL in Docker.", "done", now, now),
+                    ("Inspect the database", "Tasks are persisted in data/tasks.db with SQLite.", "done", now, now),
                 )
                 insert = "INSERT INTO tasks (title, description, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
                 for row in seed_rows:
