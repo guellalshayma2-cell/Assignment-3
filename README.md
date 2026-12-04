@@ -16,7 +16,7 @@ Requires Python 3.10 or newer.
 python3 server.py
 ```
 
-Open <http://localhost:8000> in a browser. Press `Ctrl+C` in the terminal to stop the server.
+Open <http://127.0.0.1:8000> (or <http://localhost:8000>) in a browser. Press `Ctrl+C` in the terminal to stop the server.
 
 ### Configuration
 
@@ -37,6 +37,42 @@ To keep it running after closing the terminal:
 ```bash
 nohup python3 server.py > server.log 2>&1 &
 ```
+
+### If localhost does not load
+
+The app is only reachable while `python3 server.py` is running. If the browser shows "Connection refused" or a blank page:
+
+1. Start the server and keep that terminal open:
+
+   ```bash
+   python3 server.py
+   ```
+
+2. Check that something is listening on port 8000:
+
+   ```bash
+   lsof -nP -iTCP:8000 -sTCP:LISTEN
+   ```
+
+   If the output is empty, the server is not running.
+
+3. Try <http://127.0.0.1:8000> instead of `localhost`. On some systems `localhost` resolves to IPv6 (`::1`) while this server binds IPv4 (`127.0.0.1`).
+
+4. If port 8000 is already in use, pick another port:
+
+   ```bash
+   PORT=8001 python3 server.py
+   ```
+
+   Then open <http://127.0.0.1:8001>.
+
+5. Confirm the API responds:
+
+   ```bash
+   curl http://127.0.0.1:8000/api/health
+   ```
+
+   Expected output: `{"status": "ok"}`.
 
 ## API
 
