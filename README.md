@@ -1,78 +1,103 @@
 # Task Board
 
-A small full-stack task manager that runs entirely on a local machine.
+A full-stack task manager separated into frontend, backend, and database components and containerized with Docker Compose.
 
-- **Frontend:** HTML, CSS and vanilla JavaScript in `static/`
-- **Backend:** Python standard-library HTTP server in `server.py` (JSON REST API)
-- **Database:** SQLite, stored at `data/tasks.db` and created automatically on first run
+## Architecture
 
-No third-party packages are required.
+| Component | Location | Technology | Responsibility |
+| --- | --- | --- | --- |
+| Frontend | `frontend/` | Nginx, HTML, CSS, vanilla JavaScript | Serves the UI and proxies `/api` calls to the backend |
+| Backend | `backend/` | Python standard-library HTTP server | JSON REST API, validation, and database access |
+| Database | Compose service `db` | PostgreSQL 16 | Durable task storage in a named volume |
 
-## Run locally
+In containers, browser requests flow as `frontend:80 -> backend:8000 -> db:5432`. The frontend proxy means the browser only talks to one origin.
 
-Requires Python 3.10 or newer.
+Without Docker, the backend uses SQLite and also serves the static files directly, so the app still runs with only Python installed.
+
+## Run with Docker (recommended)
+
+Requires Docker Engine and the Compose plugin.
 
 ```bash
+docker compose up --build
+```
+
+Open <http://localhost:8000>. Press `Ctrl+C` to stop the foreground process, or run `docker compose down` in another terminal.
+
+Tasks survive restarts because PostgreSQL data is stored in the `pgdata` named volume. To remove the containers **and** reset the data:
+
+```bash
+docker compose down -v
+```
+
+Useful checks:
+
+```bash
+docker compose ps
+curl http://localhost:8000/api/health
+# {"status": "ok"}
+```
+
+Create a `.env` file in the project root to override the default PostgreSQL credentials:
+
+```dotenv
+POSTGRES_DB=taskboard
+POSTGRES_USER=taskboard
+POSTGRES_PASSWORD=taskboard
+```
+
+## Run locally without Docker
+
+Requires Python 3.10 or newer. SQLite is used when `DATABASE_URL` is unset.
+
+```bash
+cd backend
 python3 server.py
 ```
 
-Open <http://127.0.0.1:8000> (or <http://localhost:8000>) in a browser. Press `Ctrl+C` in the terminal to stop the server.
+Open <http://127.0.0.1:8000> (or <http://localhost:8000>).
 
-### Configuration
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `HOST` | `127.0.0.1` | Interface to bind. Use `0.0.0.0` to allow other machines on the network. |
-| `PORT` | `8000` | Port to listen on. |
-| `DB_PATH` | `data/tasks.db` | SQLite database file location. |
-
-Example:
+Example with a different port and database file:
 
 ```bash
+cd backend
 PORT=9000 DB_PATH=/tmp/my-tasks.db python3 server.py
 ```
 
 To keep it running after closing the terminal:
 
 ```bash
+cd backend
 nohup python3 server.py > server.log 2>&1 &
 ```
 
-### If localhost does not load
+## Configuration
 
-The app is only reachable while `python3 server.py` is running. If the browser shows "Connection refused" or a blank page:
+| Variable | Default | Used by | Purpose |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | unset | Backend | When set, use PostgreSQL instead of SQLite; Compose sets this automatically |
+| `DB_PATH` | `backend/data/tasks.db` | Backend | SQLite file location when `DATABASE_URL` is unset |
+| `HOST` | `127.0.0.1` | Backend | Interface to bind; Compose uses `0.0.0.0` |
+| `PORT` | `8000` | Backend | API listen port |
+| `POSTGRES_DB` | `taskboard` | Compose | Database name |
+| `POSTGRES_USER` | `taskboard` | Compose | Database user |
+| `POSTGRES_PASSWORD` | `taskboard` | Compose | Database password |
 
-1. Start the server and keep that terminal open:
+## Project layout
 
-   ```bash
-   python3 server.py
-   ```
-
-2. Check that something is listening on port 8000:
-
-   ```bash
-   lsof -nP -iTCP:8000 -sTCP:LISTEN
-   ```
-
-   If the output is empty, the server is not running.
-
-3. Try <http://127.0.0.1:8000> instead of `localhost`. On some systems `localhost` resolves to IPv6 (`::1`) while this server binds IPv4 (`127.0.0.1`).
-
-4. If port 8000 is already in use, pick another port:
-
-   ```bash
-   PORT=8001 python3 server.py
-   ```
-
-   Then open <http://127.0.0.1:8001>.
-
-5. Confirm the API responds:
-
-   ```bash
-   curl http://127.0.0.1:8000/api/health
-   ```
-
-   Expected output: `{"status": "ok"}`.
+```text
+.
+├── docker-compose.yml       # frontend + backend + db services
+├── backend/
+│   ├── Dockerfile
+│   ├── requirements.txt     # PostgreSQL driver
+│   ├── database.py          # SQLite/PostgreSQL data layer
+│   └── server.py            # JSON API
+└── frontend/
+    ├── Dockerfile
+    ├── nginx.conf           # static files + /api proxy
+    └── static/              # index.html, styles.css, app.js
+```
 
 ## API
 
@@ -93,4 +118,15 @@ curl -X POST http://localhost:8000/api/tasks \
   -d '{"title": "Write documentation", "description": "Explain how to run the app", "status": "todo"}'
 ```
 
-The frontend calls these same endpoints, so changes are persisted in SQLite across restarts.
+The frontend calls these same endpoints, so changes are persisted in SQLite locally or PostgreSQL in Docker.
+
+## If localhost does not load
+
+**With Docker:** confirm `docker compose ps` shows all three services running and the frontend publishing port `8000`. Then check `curl http://localhost:8000/api/health`.
+
+**Without Docker:** the page is only reachable while `python3 server.py` is running from `backend/`. If the browser shows "Connection refused":
+
+1. Start the server and keep that terminal open.
+2. Check the listener: `lsof -nP -iTCP:8000 -sTCP:LISTEN`. Empty output means it is not running.
+3. Try <http://127.0.0.1:8000> instead of `localhost`; some systems resolve `localhost` to IPv6 (`::1`) while the local server binds IPv4.
+4. If port 8000 is busy, use `PORT=8001 python3 server.py` and open <http://127.0.0.1:8001>.
