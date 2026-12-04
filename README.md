@@ -113,37 +113,37 @@ The workflow is defined in `.github/workflows/ci-cd.yml`.
 - `docker compose config --quiet`
 - `docker compose build`
 
-**CD** runs after CI passes, only on pushes or manual `Run workflow` dispatches from `main`, and only when the repository variable `ENABLE_DEPLOY` is `true`. It connects over SSH, pulls the latest `origin/main`, rebuilds and restarts the containers, then checks `/api/health`.
+**CD** runs after CI passes, only on pushes or manual `Run workflow` dispatches from `main`, and only when the repository variable `ENABLE_DEPLOY` is `true`. It runs on a **self-hosted runner on your machine**: it checks out the repo, builds the images, restarts the containers, and checks `/api/health`. No VPS or SSH secrets are needed.
 
 ### Configure deployment
 
-In GitHub, go to **Settings → Secrets and variables → Actions**.
+1. Add a self-hosted runner in GitHub:
+   - Go to **Settings → Actions → Runners → New self-hosted runner**.
+   - Select **macOS** and your architecture, then copy and run the shown commands in Terminal.
+   - After `config`, install it as a service so it stays online:
 
-Repository variable:
+     ```bash
+     ./svc.sh install
+     ./svc.sh start
+     ```
 
-| Variable | Value | Purpose |
-| --- | --- | --- |
-| `ENABLE_DEPLOY` | `true` | Enables the deploy job; until then it is skipped |
+   - The runner should appear as **Idle** in GitHub, and its terminal should show `Listening for Jobs`.
 
-Repository secrets:
+2. Go to **Settings → Secrets and variables → Actions → Variables** and set:
 
-| Secret | Purpose |
-| --- | --- |
-| `DEPLOY_HOST` | Public hostname or IP address of the VPS, reachable from GitHub Actions |
-| `DEPLOY_USER` | SSH user on the VPS |
-| `DEPLOY_SSH_KEY` | Private SSH key, preferably ed25519 |
-| `DEPLOY_PATH` | Absolute path of the cloned repository on the VPS |
-| `DEPLOY_PORT` | Optional SSH port; defaults to `22`. Add this secret only if your VPS uses a non-standard port |
+   | Variable | Value | Purpose |
+   | --- | --- | --- |
+   | `ENABLE_DEPLOY` | `true` | Enables the deploy job; until then it is skipped |
 
-The VPS needs `git`, Docker Engine, the Compose plugin, SSH access for `DEPLOY_USER`, and `DEPLOY_PATH` already cloned from this repository. Use a dedicated directory: the workflow runs `git reset --hard origin/main` there.
+3. Keep **Docker Desktop** running on the runner machine and make sure port `8000` is free. If you started the app manually, stop it first:
 
-Test SSH from a machine outside your local network before re-running the workflow:
+   ```bash
+   docker compose down
+   ```
 
-```bash
-ssh -p 22 -i ~/.ssh/github-actions-deploy DEPLOY_USER@DEPLOY_HOST "echo ok"
-```
+The old SSH secrets (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, `DEPLOY_PORT`) are no longer used and can be deleted.
 
-Replace `22` with `DEPLOY_PORT` if different. `DEPLOY_HOST` must **not** be `localhost`, `127.0.0.1`, or a private `192.168.x.x` / `10.x.x.x` address, because the GitHub-hosted runner cannot reach those.
+Security note: self-hosted runners on public repositories can execute code from forks. This workflow only deploys on pushes and manual runs from `main`; keep the runner on a trusted machine.
 
 ## API
 
