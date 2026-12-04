@@ -87,7 +87,7 @@ nohup python3 server.py > server.log 2>&1 &
 
 ```text
 .
-├── .github/workflows/ci-cd.yml  # CI checks + SSH deployment
+├── .github/workflows/ci-cd.yml  # CI checks + self-hosted runner deployment
 ├── docker-compose.yml           # frontend + backend + db services
 ├── backend/
 │   ├── Dockerfile
