@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A simple full-stack task board backed by SQLite." />
+    <title>Task Board</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Full-stack demo</p>
+          <h1>Task Board</h1>
+          <p class="subtitle">A local app with a Python API and SQLite storage.</p>
+        </div>
+        <span class="status-pill"><span class="dot"></span>Local server</span>
+      </header>
+
+      <main>
+        <section class="stats" aria-label="Task statistics">
+          <div class="stat-card"><span class="stat-value" id="stat-total">0</span><span class="stat-label">All tasks</span></div>
+          <div class="stat-card"><span class="stat-value" id="stat-todo">0</span><span class="stat-label">To do</span></div>
+          <div class="stat-card"><span class="stat-value" id="stat-in_progress">0</span><span class="stat-label">In progress</span></div>
+          <div class="stat-card"><span class="stat-value" id="stat-done">0</span><span class="stat-label">Done</span></div>
+        </section>
+
+        <section class="panel form-panel">
+          <div class="panel-heading">
+            <h2 id="form-heading">Add a task</h2>
+            <button type="button" class="link-button" id="cancel-edit" hidden>Cancel edit</button>
+          </div>
+          <form id="task-form">
+            <div class="form-row">
+              <label class="field grow">
+                <span>Title</span>
+                <input type="text" id="title" name="title" maxlength="200" placeholder="What needs to be done?" required />
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select id="status" name="status">
+                  <option value="todo">To do</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="done">Done</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Description <em>(optional)</em></span>
+              <textarea id="description" name="description" rows="2" maxlength="2000" placeholder="Add a few details..."></textarea>
+            </label>
+            <button class="primary-button" type="submit" id="submit-button">Add task</button>
+          </form>
+          <p class="message" id="message" role="alert" hidden></p>
+        </section>
+
+        <section class="panel list-panel">
+          <div class="panel-heading">
+            <h2>Your tasks</h2>
+            <div class="filters" role="group" aria-label="Filter tasks">
+              <button type="button" class="filter-button is-active" data-filter="all">All</button>
+              <button type="button" class="filter-button" data-filter="todo">To do</button>
+              <button type="button" class="filter-button" data-filter="in_progress">In progress</button>
+              <button type="button" class="filter-button" data-filter="done">Done</button>
+            </div>
+          </div>
+          <div id="task-list" class="task-list" aria-live="polite"></div>
+        </section>
+      </main>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
